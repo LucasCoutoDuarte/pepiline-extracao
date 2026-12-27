@@ -93,3 +93,49 @@ export interface Filters {
   status: DocStatus | "";
   q: string;
 }
+
+export type ProviderId =
+  | "nvidia_nim"
+  | "groq"
+  | "openrouter"
+  | "openai"
+  | "ollama"
+  | "lm_studio"
+  | "custom";
+
+export interface Provider {
+  id: ProviderId;
+  label: string;
+  kind: "external" | "local" | "custom";
+  base_url: string | null;
+  requires_api_key: boolean;
+  models: { id: string; supports_vision: boolean }[];
+}
+
+export interface Providers {
+  providers: Provider[];
+  active: {
+    provider: ProviderId;
+    base_url: string | null;
+    model: string | null;
+    supports_vision: boolean;
+    configured: boolean;
+  };
+  api_key_configured: boolean;
+}
+
+/** IA escolhida nesta aba; sem ela, vale a configuração do servidor. */
+export interface LLMChoice {
+  provider: ProviderId;
+  base_url: string;
+  model: string;
+  api_key: string;
+}
+
+export interface ConnectionTest {
+  ok: boolean;
+  latency_ms: number;
+  provider: ProviderId;
+  model: string | null;
+  error: string | null;
+}

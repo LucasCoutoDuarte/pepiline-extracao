@@ -2,7 +2,7 @@ import { FileUp, FlaskConical, LoaderCircle } from "lucide-react";
 import { useState, type DragEvent } from "react";
 
 import { ApiError, extractDocument, getDocument, loadSamples } from "../api";
-import type { DocType, DocumentDetail } from "../types";
+import type { DocType, DocumentDetail, LLMChoice } from "../types";
 
 const TYPES: { value: DocType | "auto"; label: string }[] = [
   { value: "auto", label: "Automático" },
@@ -12,10 +12,11 @@ const TYPES: { value: DocType | "auto"; label: string }[] = [
 ];
 
 interface Props {
+  llmChoice: LLMChoice | null;
   onProcessed: (documents: DocumentDetail[]) => void;
 }
 
-export function UploadPanel({ onProcessed }: Props) {
+export function UploadPanel({ llmChoice, onProcessed }: Props) {
   const [docType, setDocType] = useState<DocType | "auto">("auto");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
@@ -40,7 +41,9 @@ export function UploadPanel({ onProcessed }: Props) {
       setError(new ApiError("Envie um arquivo por vez."));
       return;
     }
-    void run(`Extraindo ${file.name}…`, async () => [await extractDocument(file, docType)]);
+    void run(`Extraindo ${file.name}…`, async () => [
+      await extractDocument(file, docType, llmChoice),
+    ]);
   }
 
   function onDrop(event: DragEvent) {

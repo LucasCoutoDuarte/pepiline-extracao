@@ -77,6 +77,7 @@ técnico.
 - Salva os resultados, com filtros por tipo e status e busca que ignora acentos.
 - Exporta os documentos filtrados em CSV ou JSON.
 - Reconhece um arquivo já enviado e evita o registro duplicado.
+- Permite trocar de IA e testar a conexão pela interface.
 - Traz 3 documentos fictícios que funcionam sem chave de API.
 
 ## Telas
@@ -177,25 +178,28 @@ Para parar, use `docker compose down`. Os dados continuam salvos. Para apagá-lo
 
 ## Como configurar o LLM
 
-Serve qualquer API compatível com a da OpenAI que aceite `response_format` com `json_schema`. Edite
-`backend/.env` e aplique com `docker compose up -d`.
+Escolha entre uma API na nuvem, com opções gratuitas, e um modelo no seu computador:
 
-| Provedor | `LLM_BASE_URL` | `LLM_API_KEY` | Onde o documento é processado |
+| Provedor | Onde o documento é processado | Custo | `LLM_PROVIDER` |
 | --- | --- | --- | --- |
-| OpenAI | vazio | sua chave | na nuvem, com cobrança por uso |
-| [Ollama](https://ollama.com) | `http://host.docker.internal:11434/v1` | qualquer valor, ex.: `local` | no seu computador |
-| [LM Studio](https://lmstudio.ai) | `http://host.docker.internal:1234/v1` | qualquer valor, ex.: `local` | no seu computador |
+| [NVIDIA NIM / Nemotron](docs/LLM_SETUP.md#1-nvidia-nim-nemotron) | nuvem | grátis para prototipagem | `nvidia_nim` |
+| [Groq](docs/LLM_SETUP.md#2-groq) | nuvem | plano gratuito com limites | `groq` |
+| [OpenRouter](docs/LLM_SETUP.md#3-openrouter) | nuvem | grátis nos modelos `:free` | `openrouter` |
+| OpenAI | nuvem | pago | `openai` |
+| [Ollama](docs/LLM_SETUP.md#4-ollama) | seu computador | grátis | `ollama` |
+| [LM Studio](docs/LLM_SETUP.md#5-lm-studio) | seu computador | grátis | `lm_studio` |
+| [Outra API compatível](docs/LLM_SETUP.md#outra-api-compatível) | depende | depende | `custom` |
 
-Em `LLM_MODEL`, informe o nome do modelo como o provedor o identifica. Fora do Docker, troque
-`host.docker.internal` por `localhost`. No Linux, o servidor local precisa aceitar conexões do
-Docker (no Ollama, `OLLAMA_HOST=0.0.0.0`).
+**Pela interface:** clique em **Configurar IA**, escolha o provedor, cole a chave se ele exigir e use
+**Testar Conexão**. A chave fica só na aba do navegador.
 
-Imagens e PDFs escaneados exigem um modelo com visão. Se o seu não tiver, defina
-`LLM_SUPPORTS_VISION=false`: alguns servidores ignoram a imagem em silêncio, e o modelo inventaria
-os dados. Com essa opção, você recebe um erro claro.
+**Pelo servidor:** descomente um bloco em `backend/.env` e execute `docker compose up -d`.
 
-Modelos locais dependem da memória do computador ou da placa de vídeo. A qualidade da extração varia
-conforme o modelo, então confira os resultados antes de confiar neles.
+O **[guia de configuração](docs/LLM_SETUP.md)** mostra como obter cada chave gratuita, instalar os
+modelos locais e resolver os erros mais comuns.
+
+Imagens e PDFs escaneados exigem um modelo com visão. A qualidade da extração varia conforme o modelo,
+então confira os resultados antes de confiar neles.
 
 ## Como funciona
 
@@ -213,7 +217,8 @@ flowchart LR
 1. **Upload:** confere extensão, tipo, assinatura e tamanho do arquivo.
 2. **Extração:** lê o texto por página ou converte a página escaneada em imagem.
 3. **LLM:** classifica o documento, se necessário, e preenche o schema. Uma resposta inválida volta
-   ao modelo com os erros, em até 2 novas tentativas.
+   ao modelo com os erros, em até 2 novas tentativas. Se o provedor não aceita Structured Outputs, o
+   JSON é extraído do texto e validado da mesma forma.
 4. **Validação:** aplica as regras e define o status: válido, com avisos ou com erros.
 5. **Banco:** grava o documento, os itens e as inconsistências em tabelas relacionadas.
 6. **Consulta:** a interface e a API leem os dados salvos.
@@ -228,7 +233,7 @@ flowchart LR
 | `backend/tests/` | Testes automatizados |
 | `frontend/src/` | Interface |
 | `sample_docs/` | PDFs de demonstração e o script que os gera |
-| `docs/screenshots/` | Telas usadas neste README |
+| `docs/` | [Guia de configuração da IA](docs/LLM_SETUP.md) e telas deste README |
 
 ## Ferramentas usadas e por quê
 
@@ -300,18 +305,31 @@ Base: `/api/v1`
 | --- | --- |
 | `POST /documents/extract` | Envia `file` e `doc_type` (`auto`, `invoice`, `contract`, `technical_report`) |
 | `POST /documents/load-samples` | Processa os 3 exemplos; repetir não duplica |
-| `GET /documents` | Lista com `page`, `page_size`, `doc_type`, `status`, `date_from` e `date_to` filtram pela data de processamento, em UTC. Exemplo de envio:
+| `GET /documents` | Lista com `page`, `page_size`, `doc_type`, `status`, `date_from`, `date_to`, `q` |
+| `GET /documents/{id}` | Detalhe com JSON, itens e inconsistências |
+| `DELETE /documents/{id}` | Exclui o documento |
+| `GET /documents/export` | `format=csv` ou `json`, com os mesmos filtros |
+| `GET /providers` | Provedores disponíveis e o ativo no servidor |
+| `POST /providers/test` | Testa `provider`, `base_url` e `model` e mede a latência |
+| `GET /health` | Conexão com o banco e configuração do LLM |
+
+`date_from` e `date_to` filtram pela data de processamento, em UTC. Exemplo de envio:
 
 ```bash
 curl -F "file=@nota.pdf;type=application/pdf" -F "doc_type=auto" \
   http://localhost:8000/api/v1/documents/extract
 ```
 
+`/documents/extract` aceita também `provider`, `base_url` e `model`, e a chave no cabeçalho
+`X-LLM-API-Key`. Eles valem só para aquela requisição.
+
 | Código | Significado |
 | --- | --- |
+| `401` | O provedor de LLM exige uma chave ou recusou a informada |
 | `409` | O arquivo já foi processado; a resposta traz o `document_id` |
 | `413` e `415` | Arquivo grande demais ou de tipo não aceito |
 | `422` | Arquivo ilegível, parâmetro inválido ou modelo sem suporte a imagem |
+| `429` | Limite de uso do provedor atingido; `retry_after` traz a espera em segundos, se informada |
 | `502` | O LLM recusou a requisição ou não produziu um JSON válido |
 | `503` | LLM ou banco de dados indisponível |
 
@@ -320,7 +338,11 @@ curl -F "file=@nota.pdf;type=application/pdf" -F "doc_type=auto" \
 - O arquivo original não é armazenado. Ficam no banco os dados extraídos, o nome e o hash do arquivo.
 - Com um provedor na nuvem, o conteúdo do documento **é enviado a ele**. Para documentos sigilosos,
   prefira um LLM local.
-- Senhas e chaves ficam em `backend/.env`, que o Git ignora.
+- Senhas e chaves do servidor ficam em `backend/.env`, que o Git ignora.
+- A chave digitada em **Configurar IA** fica no `sessionStorage` do navegador e segue em um cabeçalho.
+  O servidor não a grava no banco, em arquivos nem em logs.
+- A chave do servidor nunca é enviada a uma Base URL informada na requisição.
+- O backend acessa a Base URL informada na interface, inclusive endereços da rede interna.
 - Não há login. O Compose publica as portas apenas para o seu computador (`127.0.0.1`). Não exponha
   o sistema à internet sem acrescentar autenticação.
 
@@ -383,9 +405,8 @@ python sample_docs/generate_samples.py
 | --- | --- |
 | O banco não inicia e pede uma senha | Crie `backend/.env`, conforme o passo 3 |
 | O backend não autentica no banco | A senha deve ser igual nas duas linhas. Ela só vale na criação do banco: para trocá-la depois, apague os dados com `docker compose down -v` |
-| "LLM não configurado" ao enviar um arquivo | Preencha `LLM_API_KEY` e `LLM_MODEL` |
-| "Provedor de LLM indisponível" | Veja se o servidor está ativo e confira endereço, chave e nome do modelo |
-| O modelo local excede o tempo | Aumente `LLM_TIMEOUT_SECONDS` ou use um modelo menor |
+| "LLM não configurado" ao enviar um arquivo | Escolha um provedor em **Configurar IA** ou em `backend/.env` |
+| Erro de chave, limite, conexão ou modelo | Veja as [mensagens de erro](docs/LLM_SETUP.md#mensagens-de-erro) |
 | Porta em uso | Altere o primeiro número da porta em `docker-compose.yml`, ex.: `127.0.0.1:8081:80` |
 
 Encontrou outro problema ou tem uma sugestão? Abra uma

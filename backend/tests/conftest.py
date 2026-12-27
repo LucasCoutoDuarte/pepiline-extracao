@@ -21,6 +21,8 @@ TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "sqlite://")
 def make_settings(**overrides) -> Settings:
     values = {
         "database_url": TEST_DATABASE_URL,
+        "llm_provider": None,
+        "llm_local_host": None,
         "llm_api_key": None,
         "llm_model": None,
         "llm_base_url": None,

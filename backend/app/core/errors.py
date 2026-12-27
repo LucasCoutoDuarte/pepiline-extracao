@@ -45,6 +45,21 @@ class LLMUnavailableError(AppError):
     code = "LLM_UNAVAILABLE"
 
 
+class LLMAuthError(AppError):
+    status_code = 401
+    code = "LLM_AUTH_ERROR"
+
+
+class LLMRateLimitError(AppError):
+    status_code = 429
+    code = "LLM_RATE_LIMITED"
+
+
+class InvalidLLMConfigError(AppError):
+    status_code = 422
+    code = "LLM_INVALID_CONFIG"
+
+
 class LLMResponseError(AppError):
     status_code = 502
     code = "LLM_INVALID_RESPONSE"

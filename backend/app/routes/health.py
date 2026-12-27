@@ -23,5 +23,5 @@ def health(db: DbSession, settings: AppSettings, response: Response) -> HealthOu
     return HealthOut(
         status=database,
         database=database,
-        llm=LLMHealth(configured=settings.llm_configured, model=settings.llm_model),
+        llm=LLMHealth(configured=settings.llm_configured, model=settings.llm.model),
     )

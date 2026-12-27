@@ -1,4 +1,13 @@
-import type { DocType, DocumentDetail, DocumentPage, Filters, Health } from "./types";
+import type {
+  ConnectionTest,
+  DocType,
+  DocumentDetail,
+  DocumentPage,
+  Filters,
+  Health,
+  LLMChoice,
+  Providers,
+} from "./types";
 
 const BASE = "/api/v1";
 
@@ -32,12 +41,38 @@ function filterParams(filters: Filters, extra: Record<string, string>): URLSearc
   return new URLSearchParams(entries);
 }
 
-export function extractDocument(file: File, docType: DocType | "auto"): Promise<DocumentDetail> {
+/** A chave vai só neste cabeçalho, nunca na URL nem no corpo da requisição. */
+const keyHeader = (choice: LLMChoice | null): Record<string, string> =>
+  choice?.api_key ? { "X-LLM-API-Key": choice.api_key } : {};
+
+export function extractDocument(
+  file: File,
+  docType: DocType | "auto",
+  choice: LLMChoice | null,
+): Promise<DocumentDetail> {
   const body = new FormData();
   body.append("file", file);
   body.append("doc_type", docType);
-  return request("/documents/extract", { method: "POST", body });
+  if (choice) {
+    body.append("provider", choice.provider);
+    body.append("base_url", choice.base_url);
+    body.append("model", choice.model);
+  }
+  return request("/documents/extract", { method: "POST", body, headers: keyHeader(choice) });
 }
+
+export const getProviders = () => request<Providers>("/providers");
+
+export const testConnection = (choice: LLMChoice) =>
+  request<ConnectionTest>("/providers/test", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...keyHeader(choice) },
+    body: JSON.stringify({
+      provider: choice.provider,
+      base_url: choice.base_url,
+      model: choice.model,
+    }),
+  });
 
 export const loadSamples = () =>
   request<DocumentDetail[]>("/documents/load-samples", { method: "POST" });

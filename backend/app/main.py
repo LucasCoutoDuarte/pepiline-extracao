@@ -5,13 +5,14 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import OperationalError
 
 from app.core.errors import AppError
-from app.routes import documents, health
+from app.routes import documents, health, providers
 
 logger = logging.getLogger(__name__)
 
 app = FastAPI(title="StructDoc API", version="1.0.0")
 app.include_router(documents.router, prefix="/api/v1")
 app.include_router(health.router, prefix="/api/v1")
+app.include_router(providers.router, prefix="/api/v1")
 
 
 @app.exception_handler(AppError)

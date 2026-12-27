@@ -17,6 +17,9 @@ services:
   backend:
     build: ./backend
     env_file: *env
+    environment:
+      # Troca "localhost" por este host nas URLs de LLM: no container, localhost é ele mesmo.
+      LLM_LOCAL_HOST: host.docker.internal
     # Permite acessar um LLM que roda na máquina hospedeira, inclusive no Linux.
     extra_hosts:
       - "host.docker.internal:host-gateway"
