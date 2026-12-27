@@ -9,11 +9,14 @@ CNPJ inválido e medições fora do limite.
 Você envia o arquivo pelo navegador, confere os campos extraídos ao lado das inconsistências e
 exporta tudo em CSV ou JSON.
 
+![Auditoria de uma nota fiscal: o valor total aparece destacado em vermelho, ao lado da explicação do erro](docs/screenshots/auditoria-nota-fiscal.png)
+
 ## Sumário
 
 - [Por que este projeto importa](#por-que-este-projeto-importa)
 - [Como ele ajuda no dia a dia](#como-ele-ajuda-no-dia-a-dia)
 - [O que ele faz](#o-que-ele-faz)
+- [Telas](#telas)
 - [Como baixar e usar](#como-baixar-e-usar)
 - [Como configurar o LLM](#como-configurar-o-llm)
 - [Como funciona](#como-funciona)
@@ -75,6 +78,43 @@ técnico.
 - Exporta os documentos filtrados em CSV ou JSON.
 - Reconhece um arquivo já enviado e evita o registro duplicado.
 - Traz 3 documentos fictícios que funcionam sem chave de API.
+
+## Telas
+
+Capturas do aplicativo em execução com os 3 exemplos fictícios, no modo offline (sem LLM). A imagem
+no topo da página mostra a nota fiscal com erro de soma.
+
+### Contrato com data inconsistente
+
+O término da vigência é anterior ao início, e o campo aparece destacado.
+
+![Auditoria do contrato, com a data de término destacada](docs/screenshots/auditoria-contrato.png)
+
+### Laudo técnico válido
+
+Os parâmetros são comparados com os limites, e nenhuma inconsistência é encontrada.
+
+![Auditoria do laudo técnico, com a tabela de parâmetros](docs/screenshots/auditoria-laudo.png)
+
+### JSON validado
+
+Os dados extraídos podem ser copiados para usar em outro sistema.
+
+![Aba com o JSON validado e o botão para copiar](docs/screenshots/json-validado.png)
+
+### Consulta e exportação
+
+Os documentos salvos ficam em uma tabela com busca, filtros e exportação.
+
+![Tabela com os três documentos salvos](docs/screenshots/documentos.png)
+
+Com um filtro aplicado, a exportação em CSV ou JSON inclui só os documentos listados.
+
+![Tabela filtrada pelos documentos com erros](docs/screenshots/documentos-filtrados.png)
+
+### No celular
+
+<img src="docs/screenshots/celular.png" alt="Auditoria do contrato em uma tela de celular" width="300">
 
 ## Como baixar e usar
 
@@ -188,6 +228,7 @@ flowchart LR
 | `backend/tests/` | Testes automatizados |
 | `frontend/src/` | Interface |
 | `sample_docs/` | PDFs de demonstração e o script que os gera |
+| `docs/screenshots/` | Telas usadas neste README |
 
 ## Ferramentas usadas e por quê
 
