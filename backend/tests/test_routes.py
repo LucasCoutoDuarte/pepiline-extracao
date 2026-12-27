@@ -1,6 +1,7 @@
 import csv
 import io
 import json
+import re
 from datetime import UTC, datetime
 
 import httpx
@@ -238,9 +239,13 @@ def export(client, **params):
     return response
 
 
+def read_csv(text):
+    return list(csv.DictReader(io.StringIO(text), delimiter=";"))
+
+
 def test_export_csv(client, samples):
     text = export(client, format="csv").content.decode("utf-8-sig")
-    rows = {row["file_name"]: row for row in csv.DictReader(io.StringIO(text))}
+    rows = {row["file_name"]: row for row in read_csv(text)}
     assert set(rows) == {INVOICE, CONTRACT, REPORT}
     assert rows[INVOICE]["error_count"] == "1"
     assert rows[INVOICE]["inconsistencies"].startswith("TOTAL_AMOUNT_MISMATCH: ")
@@ -256,14 +261,29 @@ def test_export_respects_filters(client, samples):
     filters = {"doc_type": "invoice", "status": "has_errors", "q": "aurora"}
     assert [d["file_name"] for d in export(client, format="json", **filters).json()] == [INVOICE]
     text = export(client, format="csv", **filters).content.decode("utf-8-sig")
-    assert len(list(csv.DictReader(io.StringIO(text)))) == 1
+    assert len(read_csv(text)) == 1
 
 
 def test_export_csv_neutralizes_formulas(client, with_llm, llm):
     llm.queue(factories.invoice())
     upload(client, name="=HYPERLINK(1).pdf", doc_type="invoice")
     text = export(client, format="csv").content.decode("utf-8-sig")
-    assert next(csv.DictReader(io.StringIO(text)))["file_name"] == "'=HYPERLINK(1).pdf"
+    assert read_csv(text)[0]["file_name"] == "'=HYPERLINK(1).pdf"
+
+
+@pytest.mark.parametrize("separator", [";", ",", "\t", "\n"])
+@pytest.mark.parametrize("formula", ["=1+1", "+1", "-1", "@A1", ' "=1+1'])
+def test_export_csv_neutralizes_formulas_inside_text(client, with_llm, llm, separator, formula):
+    payload = f"x{separator}{formula}{separator}y"
+    llm.queue(factories.invoice(issuer_tax_id=payload, issuer_name=payload))
+    upload(client, name=f"nota{separator}{formula}{separator}.pdf", doc_type="invoice")
+    text = export(client, format="csv").content.decode("utf-8-sig")
+    # Uma planilha pode separar por qualquer um destes caracteres e tratar as aspas como texto.
+    for cell in re.split(r"[;,\t\r\n]", text):
+        assert not cell.lstrip(' "').startswith(("=", "+", "-", "@")), cell
+    [row] = read_csv(text)
+    assert "INVALID_TAX_ID" in row["inconsistencies"]
+    assert json.loads(row["structured_data"])["issuer_tax_id"] == payload
 
 
 def test_export_requires_known_format(client):

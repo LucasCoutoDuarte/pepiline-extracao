@@ -308,7 +308,7 @@ Base: `/api/v1`
 | `GET /documents` | Lista com `page`, `page_size`, `doc_type`, `status`, `date_from`, `date_to`, `q` |
 | `GET /documents/{id}` | Detalhe com JSON, itens e inconsistências |
 | `DELETE /documents/{id}` | Exclui o documento |
-| `GET /documents/export` | `format=csv` ou `json`, com os mesmos filtros |
+| `GET /documents/export` | `format=csv` ou `json`, com os mesmos filtros; o CSV é separado por `;` |
 | `GET /providers` | Provedores disponíveis e o ativo no servidor |
 | `POST /providers/test` | Testa `provider`, `base_url` e `model` e mede a latência |
 | `GET /health` | Conexão com o banco e configuração do LLM |
@@ -326,6 +326,7 @@ curl -F "file=@nota.pdf;type=application/pdf" -F "doc_type=auto" \
 | Código | Significado |
 | --- | --- |
 | `401` | O provedor de LLM exige uma chave ou recusou a informada |
+| `403` | Gravação ou exclusão pedida por outro site aberto no navegador |
 | `409` | O arquivo já foi processado; a resposta traz o `document_id` |
 | `413` e `415` | Arquivo grande demais ou de tipo não aceito |
 | `422` | Arquivo ilegível, parâmetro inválido ou modelo sem suporte a imagem |
@@ -343,6 +344,9 @@ curl -F "file=@nota.pdf;type=application/pdf" -F "doc_type=auto" \
   O servidor não a grava no banco, em arquivos nem em logs.
 - A chave do servidor nunca é enviada a uma Base URL informada na requisição.
 - O backend acessa a Base URL informada na interface, inclusive endereços da rede interna.
+- A API recusa gravações pedidas por outros sites abertos no navegador e só atende em `localhost` e
+  `127.0.0.1`.
+- No CSV, textos que uma planilha leria como fórmula recebem um apóstrofo (`'`).
 - Não há login. O Compose publica as portas apenas para o seu computador (`127.0.0.1`). Não exponha
   o sistema à internet sem acrescentar autenticação.
 
