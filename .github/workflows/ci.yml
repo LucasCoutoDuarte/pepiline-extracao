@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.13"]
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: structdoc
+          POSTGRES_DB: structdoc
+          POSTGRES_HOST_AUTH_METHOD: trust # banco efêmero, sem senha
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U structdoc"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://structdoc@localhost:5432/structdoc
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Migrations
+        run: |
+          alembic upgrade head
+          alembic check
+      - name: Testes (SQLite em memória)
+        run: pytest
+      - name: Testes (PostgreSQL)
+        run: |
+          psql -h localhost -U structdoc -c "CREATE DATABASE structdoc_test"
+          TEST_DATABASE_URL=postgresql+psycopg://structdoc@localhost:5432/structdoc_test pytest
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: cp .env.example backend/.env
+      - run: docker compose config --quiet
+      - name: Sobe a stack e processa os exemplos
+        run: |
+          docker compose up --build --detach --wait
+          curl --fail --silent --show-error -X POST http://localhost:8080/api/v1/documents/load-samples \
+            | grep TOTAL_AMOUNT_MISMATCH
+      - if: failure()
+        run: docker compose logs
