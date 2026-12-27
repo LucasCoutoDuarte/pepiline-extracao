@@ -24,6 +24,7 @@ exporta tudo em CSV ou JSON.
 - [Limitações](#limitações)
 - [Desenvolvimento e testes](#desenvolvimento-e-testes)
 - [Problemas comuns](#problemas-comuns)
+- [Licença](#licença)
 - [Autor](#autor)
 
 ## Por que este projeto importa
@@ -348,6 +349,14 @@ python sample_docs/generate_samples.py
 
 Encontrou outro problema ou tem uma sugestão? Abra uma
 [issue](https://github.com/LucasCoutoDuarte/pepiline-extracao/issues).
+
+## Licença
+
+Distribuído sob a [licença MIT](LICENSE): você pode usar, modificar e redistribuir o projeto,
+inclusive comercialmente, desde que mantenha o aviso de autoria. O software é fornecido sem garantia.
+
+As dependências têm licenças próprias. A do PyMuPDF é AGPL-3.0 ou comercial: verifique os termos
+dela antes de distribuir o sistema ou oferecê-lo como serviço em um produto de código fechado.
 
 ## Autor
 
